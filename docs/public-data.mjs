@@ -9,10 +9,16 @@ export function summarize(series){
 }
 export function trendTopic(t){const q=summarize(t.series);return {id:t.id,title:t.label+' · 站外关注度',channel:'站外参考',category:'出境业务相关',pillar:'目的地攻略',form:'目的地阅读趋势',dataKind:'public',dataTier:'official_timeseries',source:t.source,sourceURL:t.sourceURL,url:t.sourceURL,watch:false,trend:t,heat:{metric:t.unit,previous:q.previous,current:q.current,previousAt:q.start+' 至 '+q.mid,currentAt:q.next+' 至 '+q.end},evidence:`英文维基百科 ${t.page} 条目的近 7 日阅读量 ${q.current.toLocaleString()}，前 7 日 ${q.previous.toLocaleString()}。按 UTC 日统计。`,angle:'用作目的地内容研究的补充信号，需要结合社媒讨论与业务需求判断。',next:'核对平台内问题和最新业务信息，再决定是否安排选题。',why:'只有站外阅读数据，没有平台内传播、购买意向或原因证据。',risk:'不等于抖音/小红书热度，也不是旅游需求或爆款概率。',trigger:'补齐平台同口径数据后再检验判断',confidence:'不做概率预测',window:q.start+' 至 '+q.end};}
 export function install(s,data=snapshot){if(s.publicData?.version===data.version)return false;
+ const trends=data.trends.map(t=>{const saved=s.publicData?.trends?.find(x=>x.id===t.id);return saved&&Date.parse(saved.retrievedAt)>Date.parse(t.retrievedAt)?structuredClone(saved):structuredClone(t);});
  for(const row of data.records){const i=s.benchmarks.findIndex(x=>x.id===row.id);if(i<0)s.benchmarks.push(structuredClone(row));else s.benchmarks[i]={...s.benchmarks[i],...structuredClone(row)};}
- for(const t of data.trends){summarize(t.series);const row=trendTopic(t),i=s.topics.findIndex(x=>x.id===t.id);if(i<0)s.topics.push(row);else s.topics[i]={...s.topics[i],...row,watch:s.topics[i].watch};}
- s.publicData={version:data.version,collectedAt:data.collectedAt,trends:structuredClone(data.trends),sources:structuredClone(data.sources),coverage:structuredClone(data.coverage),lastRefreshErrors:[]};return true;
+ for(const t of trends){summarize(t.series);const row=trendTopic(t),i=s.topics.findIndex(x=>x.id===t.id);if(i<0)s.topics.push(row);else s.topics[i]={...s.topics[i],...row,watch:s.topics[i].watch};}
+ s.publicData={version:data.version,collectedAt:data.collectedAt,trends,sources:structuredClone(data.sources),coverage:structuredClone(data.coverage),referencePeriod:structuredClone(data.referencePeriod||null),weeklyCoverage:structuredClone(data.weeklyCoverage||[]),lastRefreshErrors:s.publicData?.lastRefreshErrors||[]};return true;
 }
+export function inReferencePeriod(row,period=snapshot.referencePeriod){
+ if(!period||!/^\d{4}-\d{2}-\d{2}$/.test(row.publishedDate||''))return false;
+ return row.publishedDate>=period.start&&row.publishedDate<=period.end;
+}
+export function selectReferencePeriod(row,kind,period=snapshot.referencePeriod){return kind==='all'||(kind==='recent'?inReferencePeriod(row,period):!inReferencePeriod(row,period));}
 export function selectKind(row,kind){return kind==='all'||(kind==='public'?row.dataKind==='public':row.dataKind!=='public');}
 export function dateLabel(iso){return iso?new Date(iso).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'来源未提供';}
 export async function fetchTrend(old,{fetcher=fetch,now=new Date()}={}){
