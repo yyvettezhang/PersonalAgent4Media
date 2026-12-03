@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import * as M from './docs/model.mjs';
+import * as V from './docs/meeting.mjs';
+import * as R from './docs/public-data.mjs';
+import * as W from './docs/workflow.mjs';
+const s=V.upgrade(await M.prepare(M.initialState()));R.install(s);
+const before=JSON.stringify({jobs:s.jobs,metrics:s.metrics});assert(W.upgrade(s));assert(!W.upgrade(s));assert.equal(JSON.stringify({jobs:s.jobs,metrics:s.metrics}),before);
+for(const [workspace]of W.workspaces){const scope=W.scoped(s,workspace);assert(scope.accounts.every(a=>W.channelIn(a.channel,workspace)));assert(scope.projects.every(p=>scope.accounts.some(a=>a.id===p.accountId)));assert(scope.benchmarks.every(b=>W.channelIn(b.channel,workspace)));}
+assert.throws(()=>W.saveSubmission(s,{title:'错误平台',url:'https://www.xiaohongshu.com/explore/123',platform:'抖音'},'高晗昱'),/平台/);
+const draft=W.saveSubmission(s,{title:'周末去首尔，先比总成本',url:'https://www.douyin.com/video/9990001',platform:'抖音',text:''},'高晗昱');
+assert.throws(()=>W.analyzeSubmission(s,draft.id,'高晗昱'),/补充文案/);assert.equal(draft.analysis,null);
+W.saveSubmission(s,{...draft,text:'只有两天假，怎么去首尔？\n对比票价、行李和落地交通，先算总成本。\n用同日期报价截图说明差异。\n评论你的出发地与可用日期。'},'高晗昱');W.analyzeSubmission(s,draft.id,'高晗昱');assert.equal(draft.analysis.elements.length,6);assert.equal(draft.analysis.modelConnected,false);
+assert.throws(()=>W.promoteSubmission(s,draft.id,{pillar:'痛点科普',reason:''},'高晗昱'),/补齐/);
+const idea=W.promoteSubmission(s,draft.id,{pillar:'痛点科普',reason:'适合短假期用户，以总成本代替票面价吸引需求'},'高晗昱');assert.equal(W.promoteSubmission(s,draft.id,{},'高晗昱').id,idea.id);
+const opts={title:idea.title,accountId:'dy1',owner:'高晗昱',pillar:idea.pillar,inspirationId:idea.id};const p=V.initProject(s,M.makeProject(s,'高晗昱',opts),opts);W.attachInspiration(s,p,opts);assert.equal(W.linkedProjects(s,idea)[0].id,p.id);assert(p.referenceSnapshot);assert.equal(p.referenceSnapshot.modelConnected,false);
+M.fields.forEach(k=>p.brief[k]='已核对的测试要求');p.briefConfirmed=true;
+W.saveScript(s,p,{scriptText:'周末去首尔，需要多少预算？\n票价加上行李与机场交通才是总成本。\n使用当天查询截图，同日期比较。\n评论你的出发地。',scriptURL:'',publishDate:'2026-12-04'},'高晗昱');assert.equal(p.production.scriptVersion,1);
+const suggestion=await W.suggestion(s,p,'script');assert.equal(suggestion.modelConnected,false);assert(suggestion.items[0].reference.includes('只有两天假'));assert.equal(p.production.review,null);
+W.reviewScript(s,p,'乔泽宇',false,'补充价格有效期');W.saveScript(s,p,{scriptText:p.production.scriptText+'\n价格仅为查询时点报价，需再次核验。',scriptURL:''},'高晗昱');assert.equal(p.production.scriptVersion,2);assert.equal(p.production.scriptHistory[0].review.pass,false);assert.equal(p.production.review,null);W.reviewScript(s,p,'乔泽宇',true,'结构清楚');
+W.validateFile({name:'large.mp4',type:'video/mp4',size:W.MAX_FILE_BYTES},'video');assert.throws(()=>W.validateFile({type:'video/mp4',size:W.MAX_FILE_BYTES+1},'video'),/200/);assert.throws(()=>W.validateFile({type:'image/png',size:100},'video'),/视频/);
+W.attachAsset(s,p,{id:'TEST-VIDEO',name:'成片.mp4',kind:'video',mime:'video/mp4',size:60*1024*1024,sha:'video-sha',rights:'测试自制'},'video','高晗昱');W.attachAsset(s,p,{id:'TEST-COVER',name:'封面.png',kind:'image',mime:'image/png',size:1000,sha:'cover-sha',rights:'测试自制'},'cover','高晗昱');M.editProject(s,p,{caption:'完整测试文案',tags:'#旅行'},'高晗昱');
+const pub={postURL:'https://www.douyin.com/video/9990002',publishedAt:'2026-12-02T18:00'};
+await assert.rejects(()=>W.backfillPublication(s,p,'高晗昱',pub),/审核/);await M.submitReview(s,p,'高晗昱');await M.review(s,p,'乔泽宇',true);await assert.rejects(()=>W.backfillPublication(s,p,'谭钦云',pub),/负责人/);await assert.rejects(()=>W.backfillPublication(s,p,'高晗昱',{...pub,postURL:'https://www.xiaohongshu.com/explore/abc'}),/对应的平台/);await assert.rejects(()=>W.backfillPublication(s,p,'高晗昱',{...pub,postURL:'https://www.douyin.com/user/example'}),/具体作品/);
+assert.throws(()=>M.allow('高晗昱','publish'));const job=await W.backfillPublication(s,p,'高晗昱',pub);assert.equal(job.status,'published');assert.equal(W.taskStatus(s,p),'已发布');assert.equal(W.nextStep(s,p).tab,'publication');assert.equal((await W.backfillPublication(s,p,'高晗昱',pub)).id,job.id);
+const frozen=JSON.stringify(job.bundle);W.saveScript(s,p,{scriptText:'新一版脚本，重新确认',scriptURL:''},'高晗昱');assert.equal(p.review,null);assert.equal(p.production.review,null);assert.equal(JSON.stringify(job.bundle),frozen);await assert.rejects(()=>W.backfillPublication(s,p,'高晗昱',pub),/审核/);
+console.log('PASS V4 workflow: isolated media, evidence-required breakdown, reason gate, promotion linkage, text-script versions, advisory-only suggestions, 200 MB boundary, owner publication, wrong-link rejection, frozen history');

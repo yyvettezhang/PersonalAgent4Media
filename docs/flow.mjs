@@ -1,6 +1,6 @@
 import * as M from './model.mjs';
 export const mainNav=[['home','工作总览'],['inspiration','选题库'],['tasks','内容任务'],['calendar','排期日历'],['analysis','数据复盘']];
-export function section(page){if(['radar','benchmarks','inspiration'].includes(page))return'inspiration';if(['tasks','project','publish'].includes(page))return'tasks';if(['accounts','team','scoring','business','settings'].includes(page))return'settings';if(page==='planner')return'home';return page;}
+export function section(page){if(['radar','benchmarks','inspiration','submissions','events'].includes(page))return'inspiration';if(['tasks','project','publish'].includes(page))return'tasks';if(['accounts','team','scoring','business','settings'].includes(page))return'settings';if(page==='planner')return'home';return page;}
 export function nextStep(s,p){
  const j=M.currentJob(s,p),answer=(step,tab,label,who,description)=>({step,tab,label,who,description});
  if(j?.status==='published')return answer(3,'results',M.stage(s,p)==='待回收'?'录入作品数据':'复盘这条内容','数据运营','核验公开后回收数据，比较表现，再创建下一条内容任务。');
